@@ -1,6 +1,5 @@
 package com.ai.studyassistant
 
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
@@ -8,10 +7,8 @@ import kotlinx.coroutines.launch
 import com.ai.studyassistant.notification.ReminderScheduler
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -100,10 +99,9 @@ class MainActivity : ComponentActivity() {
         notificationLaunchToken = savedInstanceState?.getInt("notification_launch_token") ?: 0
         reminderDestination = intent.getStringExtra(ReminderScheduler.TARGET)
         // Keep bars transparent; the selected appearance controls icon contrast below.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-        )
+        // Draw behind the system bars. Bar colors come from the theme (transparent), so no
+        // deprecated Window.setStatusBarColor/setNavigationBarColor calls are needed.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         ConsentManager.requestConsentAndInitialize(this)
         setContent {
             val preferences = remember { AppearancePreferences(applicationContext) }
@@ -167,6 +165,25 @@ private fun ExamAIApp(notificationTarget: String?, onNotificationConsumed: () ->
                 navController.navigate(target) { launchSingleTop = true }
             }
             onNotificationConsumed()
+        }
+    }
+    // Timed interstitial: every 3 minutes since the last full-screen ad of any kind (interstitial or
+    // rewarded), on any screen except while an exam is in progress. The clock is shared via
+    // AdExperience, so a rewarded ad also restarts the 3 minutes.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val currentRoute by rememberUpdatedState(entry?.destination?.route)
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(5_000)
+                val route = currentRoute ?: continue
+                val inExam = route.startsWith("quiz/") || route.startsWith("quiz_resume/") || route.startsWith("mock_quiz/")
+                if (route == Routes.ONBOARDING || inExam) continue
+                com.ai.studyassistant.ads.InterstitialAdManager.preload(context)
+                if (com.ai.studyassistant.ads.AdExperience.canShowInterstitial()) {
+                    context.findActivity()?.let { com.ai.studyassistant.ads.InterstitialAdManager.showIfAvailable(it) }
+                }
+            }
         }
     }
     val viewModel: QuizViewModel = viewModel()

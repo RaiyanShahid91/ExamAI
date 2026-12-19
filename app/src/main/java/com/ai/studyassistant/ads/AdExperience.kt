@@ -17,7 +17,8 @@ object AdExperience {
     val isFocusActive: Boolean get() = _remainingMinutes.value > 0
     private var preferences: android.content.SharedPreferences? = null
     var fullscreenShowing = false
-    private var lastFullscreenAt: Long? = null
+    // Starts at process launch so the first timed interstitial comes INTERSTITIAL_GAP_MS after opening.
+    private var lastFullscreenAt: Long? = SystemClock.elapsedRealtime()
 
     fun initialize(context: Context) {
         if (preferences != null) return

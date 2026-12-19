@@ -23,8 +23,8 @@
 -renamesourcefileattribute SourceFile
 
 # Gson uses reflection to (de)serialize these DTOs; keep field names intact.
--keep class com.ai.studyassistant.data.api.** { *; }
--keepclassmembers,allowobfuscation class com.ai.studyassistant.data.api.** {
+# Only fields are kept (names matter to Gson); classes/methods can be shrunk and optimized.
+-keepclassmembers class com.ai.studyassistant.data.api.** {
     <fields>;
 }
 
@@ -32,8 +32,7 @@
 # assets/questions.json into Question via TypeToken<Map<String, List<Question>>>).
 # Without this, R8 renames/removes fields and Gson silently leaves them at their
 # JVM defaults (null/0), which crashes the app the first time a quiz is opened.
--keep class com.ai.studyassistant.data.model.** { *; }
--keepclassmembers,allowobfuscation class com.ai.studyassistant.data.model.** {
+-keepclassmembers class com.ai.studyassistant.data.model.** {
     <fields>;
 }
 
